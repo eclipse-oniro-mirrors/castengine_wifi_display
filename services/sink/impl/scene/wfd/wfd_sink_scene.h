@@ -245,6 +245,10 @@ private:
     std::shared_ptr<Wifi::WifiP2p> p2pInstance_;
     std::map<uint64_t, std::shared_ptr<DevSurfaceItem>> devSurfaceItemMap_;
     std::unordered_map<std::string, std::shared_ptr<ConnectionInfo>> devConnectionMap_;
+#ifdef WFD_TRAVEL_SCENE
+    std::string projectionMac_;
+    std::mutex projectionMacMutex_;
+#endif
 
     CodecId audioCodecId_ = CodecId::CODEC_AAC;
     CodecId videoCodecId_ = CodecId::CODEC_H264;

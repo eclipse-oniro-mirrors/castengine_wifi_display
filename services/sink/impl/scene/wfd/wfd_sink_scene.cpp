@@ -1026,6 +1026,12 @@ int32_t WfdSinkScene::HandleAppendSurface(std::shared_ptr<WfdAppendSurfaceReq> &
         devSurfaceItem->surfacePtr = surfacePtr;
         devSurfaceItem->sceneType = (foregroundSurfaceNum >= foregroundMaximum_) ? BACKGROUND : FOREGROUND;
         devSurfaceItemMap_.emplace(surfaceId, devSurfaceItem);
+#ifdef WFD_TRAVEL_SCENE
+        {
+            std::lock_guard<std::mutex> projectionLock(projectionMacMutex_);
+            projectionMac_ = devSurfaceItem->deviceId;
+        }
+#endif
 
         if (itemDev->second->isRunning) {
             uint32_t contextId = itemDev->second->contextId;
@@ -2101,7 +2107,20 @@ void WfdSinkScene::P2pRemoveClient(ConnectionInfo &connectionInfo)
     info.mac = connectionInfo.mac;
     info.ip = connectionInfo.ip;
     info.host = connectionInfo.deviceName;
-#ifndef WFD_TRAVEL_SCENE
+#ifdef WFD_TRAVEL_SCENE
+    bool isProjectionDevice = false;
+    {
+        std::lock_guard<std::mutex> lock(projectionMacMutex_);
+        isProjectionDevice = !projectionMac_.empty() && projectionMac_ == connectionInfo.mac;
+        if (isProjectionDevice) {
+            projectionMac_.clear();
+        }
+    }
+    SHARING_LOGI("p2p remove group client, isProjectionDevice: %{public}d.", isProjectionDevice);
+    if (isProjectionDevice) {
+        p2pInstance_->RemoveGroupClient(info);
+    }
+#else
     p2pInstance_->RemoveGroupClient(info);
 #endif
 }

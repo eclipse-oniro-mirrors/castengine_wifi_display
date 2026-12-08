@@ -365,6 +365,10 @@ void WfdSinkScene::WfdP2pCallback::HandleGcJoinGroupCar(
     }
     {
         std::unique_lock<std::mutex> lock(parent->currentConnectDevMutex_);
+        // if GcInfo.host is empty, instead of the name cached from the previous connection.
+        if (connectionInfo.deviceName.empty()) {
+            connectionInfo.deviceName = parent->currentConnectDev_.deviceName;
+        }
         parent->currentConnectDev_ = connectionInfo;
     }
     SHARING_LOGI(

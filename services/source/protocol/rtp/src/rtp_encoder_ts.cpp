@@ -203,13 +203,12 @@ Frame::Ptr RtpEncoderTs::ReadFrame(AVPacket *packet)
         packet->dts = av_rescale(frame->Dts(), videoStream->time_base.den, WFD_MSEC_IN_SEC);
         packet->pts = av_rescale(frame->Pts(), videoStream->time_base.den, WFD_MSEC_IN_SEC);
         packet->stream_index = videoStream->index;
-        timeStamp_ = frame->Dts();
     } else if (frame->GetTrackType() == TRACK_AUDIO) {
         packet->dts = av_rescale(frame->Dts(), audioStream->time_base.den, WFD_MSEC_IN_SEC);
         packet->pts = av_rescale(frame->Pts(), audioStream->time_base.den, WFD_MSEC_IN_SEC);
         packet->stream_index = audioStream->index;
-        timeStamp_ = frame->Dts();
     }
+    timeStamp_ = static_cast<uint32_t>(static_cast<uint64_t>(frame->Dts()) * SAMPLE_RATE_90K / WFD_MSEC_IN_SEC);
     return frame;
 }
 

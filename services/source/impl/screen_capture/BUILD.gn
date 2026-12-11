@@ -78,6 +78,7 @@ ohos_source_set("sharing_screen_capture_srcs") {
     "hilog:libhilog",
     "window_manager:libdm",
     "init:libbegetutil",
+    "samgr:samgr_proxy",
     "graphic_2d:librender_service_client",
     "graphic_2d:libgraphic_utils",
     "graphic_2d:color_manager",

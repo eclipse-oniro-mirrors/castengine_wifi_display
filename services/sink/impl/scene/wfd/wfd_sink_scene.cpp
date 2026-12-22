@@ -34,7 +34,9 @@ namespace Sharing {
 constexpr int P2P_LISTEN_INTERVAL = 500;
 constexpr int P2P_LISTEN_PERIOD = 500;
 constexpr int DM_MAX_NAME_LENGTH = 32;
+#ifdef WFD_TRAVEL_SCENE
 constexpr size_t MAX_DEVICE_NAME_MAP_SIZE = 16;
+#endif
 
 void WfdSinkScene::WfdSystemAbilityListener::OnAddSystemAbility(int32_t systemAbilityId, const std::string &deviceId)
 {

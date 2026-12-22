@@ -119,7 +119,7 @@ void WfdSinkScene::WfdP2pCallback::OnP2pPeersChanged(const std::vector<Wifi::Wif
     for (auto itDev : device) {
         auto status = itDev.GetP2pDeviceStatus();
         SHARING_LOGI("device mac: %{public}s, status: %{public}d.",
-                        GetAnonymousMAC(itDev.GetDeviceAddress()).c_str(), status);
+                    GetAnonymousMAC(itDev.GetDeviceAddress()).c_str(), status);
         switch (status) {
             case Wifi::P2pDeviceStatus::PDS_AVAILABLE: {
                 ConnectionInfo connectionInfo;

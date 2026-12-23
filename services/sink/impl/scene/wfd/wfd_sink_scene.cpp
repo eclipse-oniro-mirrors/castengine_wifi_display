@@ -34,6 +34,9 @@ namespace Sharing {
 constexpr int P2P_LISTEN_INTERVAL = 500;
 constexpr int P2P_LISTEN_PERIOD = 500;
 constexpr int DM_MAX_NAME_LENGTH = 32;
+#ifdef WFD_TRAVEL_SCENE
+constexpr size_t MAX_DEVICE_NAME_MAP_SIZE = 16;
+#endif
 
 void WfdSinkScene::WfdSystemAbilityListener::OnAddSystemAbility(int32_t systemAbilityId, const std::string &deviceId)
 {
@@ -110,42 +113,62 @@ void WfdSinkScene::WfdP2pCallback::OnP2pPeersChanged(const std::vector<Wifi::Wif
 {
     SHARING_LOGD("trace.");
     auto parent = parent_.lock();
-    if (parent) {
-        SHARING_LOGI("device size: %{public}zu.", device.size());
-        for (auto itDev : device) {
-            auto status = itDev.GetP2pDeviceStatus();
-            SHARING_LOGI("device mac: %{public}s, status: %{public}d.",
-                         GetAnonymousMAC(itDev.GetDeviceAddress()).c_str(), status);
-            switch (status) {
-                case Wifi::P2pDeviceStatus::PDS_AVAILABLE: {
-                    ConnectionInfo connectionInfo;
-                    connectionInfo.mac = itDev.GetDeviceAddress();
-                    connectionInfo.deviceName = itDev.GetDeviceName();
-                    connectionInfo.primaryDeviceType = itDev.GetPrimaryDeviceType();
-                    connectionInfo.secondaryDeviceType = itDev.GetSecondaryDeviceType();
-                    connectionInfo.ctrlPort = itDev.GetWfdInfo().GetCtrlPort();
-                    connectionInfo.state = ConnectionState::DISCONNECTED;
+    if (!parent) {
+        return;
+    }
 
-                    parent->OnP2pPeerDisconnected(connectionInfo);
-                    break;
-                }
-                case Wifi::P2pDeviceStatus::PDS_CONNECTED: {
-                    std::unique_lock<std::mutex> lock(parent->currentConnectDevMutex_);
-                    parent->currentConnectDev_.mac = itDev.GetDeviceAddress();
-                    parent->currentConnectDev_.deviceName = itDev.GetDeviceName();
-                    parent->currentConnectDev_.primaryDeviceType = itDev.GetPrimaryDeviceType();
-                    parent->currentConnectDev_.secondaryDeviceType = itDev.GetSecondaryDeviceType();
-                    parent->currentConnectDev_.ctrlPort = itDev.GetWfdInfo().GetCtrlPort();
-                    parent->currentConnectDev_.ip = "";
-                    parent->currentConnectDev_.state = ConnectionState::CONNECTED;
-                    break;
-                }
-                default:
-                    SHARING_LOGI("none process case.");
-                    break;
+    SHARING_LOGI("device size: %{public}zu.", device.size());
+    for (auto itDev : device) {
+        auto status = itDev.GetP2pDeviceStatus();
+        SHARING_LOGI("device mac: %{public}s, status: %{public}d.",
+            GetAnonymousMAC(itDev.GetDeviceAddress()).c_str(), status);
+        switch (status) {
+            case Wifi::P2pDeviceStatus::PDS_AVAILABLE: {
+                ConnectionInfo connectionInfo;
+                connectionInfo.mac = itDev.GetDeviceAddress();
+                connectionInfo.deviceName = itDev.GetDeviceName();
+                connectionInfo.primaryDeviceType = itDev.GetPrimaryDeviceType();
+                connectionInfo.secondaryDeviceType = itDev.GetSecondaryDeviceType();
+                connectionInfo.ctrlPort = itDev.GetWfdInfo().GetCtrlPort();
+                connectionInfo.state = ConnectionState::DISCONNECTED;
+
+                parent->OnP2pPeerDisconnected(connectionInfo);
+                break;
             }
+            case Wifi::P2pDeviceStatus::PDS_CONNECTED: {
+                HandlePeersConnected(parent, itDev);
+                break;
+            }
+            default:
+                SHARING_LOGI("none process case.");
+                break;
         }
     }
+}
+
+void WfdSinkScene::WfdP2pCallback::HandlePeersConnected(
+    const std::shared_ptr<WfdSinkScene> &parent, const Wifi::WifiP2pDevice &device)
+{
+#ifdef WFD_TRAVEL_SCENE
+    ConnectionInfo connectionInfo;
+    connectionInfo.mac = device.GetDeviceAddress();
+    connectionInfo.deviceName = device.GetDeviceName();
+    connectionInfo.primaryDeviceType = device.GetPrimaryDeviceType();
+    connectionInfo.secondaryDeviceType = device.GetSecondaryDeviceType();
+    connectionInfo.ctrlPort = device.GetWfdInfo().GetCtrlPort();
+    connectionInfo.ip = "";
+    connectionInfo.state = ConnectionState::CONNECTED;
+    UpdateCurrentConnectDev(parent, connectionInfo);
+#else
+    std::unique_lock<std::mutex> lock(parent->currentConnectDevMutex_);
+    parent->currentConnectDev_.mac = device.GetDeviceAddress();
+    parent->currentConnectDev_.deviceName = device.GetDeviceName();
+    parent->currentConnectDev_.primaryDeviceType = device.GetPrimaryDeviceType();
+    parent->currentConnectDev_.secondaryDeviceType = device.GetSecondaryDeviceType();
+    parent->currentConnectDev_.ctrlPort = device.GetWfdInfo().GetCtrlPort();
+    parent->currentConnectDev_.ip = "";
+    parent->currentConnectDev_.state = ConnectionState::CONNECTED;
+#endif
 }
 
 void WfdSinkScene::WfdP2pCallback::OnP2pPrivatePeersChanged(const std::string &priWfdInfo)
@@ -330,6 +353,55 @@ bool WfdSinkScene::WfdP2pCallback::FindGcDevice(const std::vector<Wifi::WifiP2pD
     return false;
 }
 
+void WfdSinkScene::WfdP2pCallback::InsertDeviceName(
+    const std::shared_ptr<WfdSinkScene> &parent, const std::string &mac, const std::string &name)
+{
+    auto &nameMap = parent->deviceNameMap_;
+    auto iter = nameMap.find(mac);
+    if (iter != nameMap.end()) {
+        iter->second = name;
+        parent->deviceNameOrder_.remove(mac);
+        parent->deviceNameOrder_.push_back(mac);
+        SHARING_LOGI("device name cache hit, mac: %{private}s, name: %{public}s.",
+                     GetAnonymousMAC(mac).c_str(), GetAnonyDevName(name).c_str());
+        return;
+    }
+    if (nameMap.size() >= MAX_DEVICE_NAME_MAP_SIZE) {
+        const std::string &oldestMac = parent->deviceNameOrder_.front();
+        nameMap.erase(oldestMac);
+        parent->deviceNameOrder_.pop_front();
+    }
+    nameMap.emplace(mac, name);
+    parent->deviceNameOrder_.push_back(mac);
+    SHARING_LOGI("device name cache insert, mac: %{private}s, name: %{public}s, size: %{public}zu.",
+                 GetAnonymousMAC(mac).c_str(), GetAnonyDevName(name).c_str(), nameMap.size());
+}
+
+void WfdSinkScene::WfdP2pCallback::UpdateCurrentConnectDev(
+    const std::shared_ptr<WfdSinkScene> &parent, ConnectionInfo &connectionInfo)
+{
+    std::unique_lock<std::mutex> lock(parent->currentConnectDevMutex_);
+    /*
+     * The P2P group client may carry an empty device name on reconnect, and
+     * GcInfo.host can be empty as well. Reuse the name recorded for the same
+     * mac on a previous connection instead of reporting an empty value.
+     */
+    if (connectionInfo.mac.empty()) {
+        SHARING_LOGW("device name cache skipped, mac is empty.");
+    } else if (connectionInfo.deviceName.empty()) {
+        auto iter = parent->deviceNameMap_.find(connectionInfo.mac);
+        if (iter != parent->deviceNameMap_.end()) {
+            connectionInfo.deviceName = iter->second;
+        }
+    }
+    if (!connectionInfo.mac.empty() && !connectionInfo.deviceName.empty()) {
+        InsertDeviceName(parent, connectionInfo.mac, connectionInfo.deviceName);
+    }
+    parent->currentConnectDev_ = connectionInfo;
+    SHARING_LOGI("current connect dev updated, mac: %{private}s, name: %{public}s.",
+                 GetAnonymousMAC(connectionInfo.mac).c_str(), GetAnonyDevName(connectionInfo.deviceName).c_str());
+}
+
 void WfdSinkScene::WfdP2pCallback::HandleGcJoinGroupCar(
     const std::shared_ptr<WfdSinkScene> &parent, const OHOS::Wifi::GcInfo &info)
 {
@@ -363,14 +435,7 @@ void WfdSinkScene::WfdP2pCallback::HandleGcJoinGroupCar(
     if (connectionInfo.deviceName.empty()) {
         connectionInfo.deviceName = info.host;
     }
-    {
-        std::unique_lock<std::mutex> lock(parent->currentConnectDevMutex_);
-        // if GcInfo.host is empty, instead of the name cached from the previous connection.
-        if (connectionInfo.deviceName.empty()) {
-            connectionInfo.deviceName = parent->currentConnectDev_.deviceName;
-        }
-        parent->currentConnectDev_ = connectionInfo;
-    }
+    UpdateCurrentConnectDev(parent, connectionInfo);
     SHARING_LOGI(
         "device connected, deviceName: %{public}s, mac: %{private}s, ip: %{private}s, port: %{private}d",
         GetAnonyDevName(connectionInfo.deviceName).c_str(), GetAnonymousMAC(connectionInfo.mac).c_str(),

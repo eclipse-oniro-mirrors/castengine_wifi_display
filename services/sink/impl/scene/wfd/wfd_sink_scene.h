@@ -16,6 +16,7 @@
 #ifndef OHOS_SHARING_WFD_SINK_SCENE_H
 #define OHOS_SHARING_WFD_SINK_SCENE_H
 
+#include <list>
 #include <mutex>
 #include <unordered_map>
 #include <unordered_set>
@@ -71,11 +72,16 @@ public:
             const Wifi::WifiP2pDevice &device) override;
 
     private:
+        void HandlePeersConnected(const std::shared_ptr<WfdSinkScene> &parent,
+            const Wifi::WifiP2pDevice &device);
 #ifdef WFD_TRAVEL_SCENE
         void HandleGcJoinGroupCar(const std::shared_ptr<WfdSinkScene> &parent,
             const OHOS::Wifi::GcInfo &info);
         bool FindGcDevice(const std::vector<Wifi::WifiP2pDevice> &devices,
             const OHOS::Wifi::GcInfo &info, ConnectionInfo &connectionInfo);
+        void InsertDeviceName(const std::shared_ptr<WfdSinkScene> &parent,
+            const std::string &mac, const std::string &name);
+        void UpdateCurrentConnectDev(const std::shared_ptr<WfdSinkScene> &parent, ConnectionInfo &connectionInfo);
 #else
         void HandleGcJoinGroupDefault(const std::shared_ptr<WfdSinkScene> &parent,
             const OHOS::Wifi::GcInfo &info);
@@ -248,6 +254,8 @@ private:
 #ifdef WFD_TRAVEL_SCENE
     std::string projectionMac_;
     std::mutex projectionMacMutex_;
+    std::unordered_map<std::string, std::string> deviceNameMap_;
+    std::list<std::string> deviceNameOrder_;
 #endif
 
     CodecId audioCodecId_ = CodecId::CODEC_AAC;

@@ -76,12 +76,12 @@ public:
         return ret;
     }
 
-    void OnAccept(std::weak_ptr<INetworkSession> sessionPtr) override
+    bool OnAccept(std::weak_ptr<INetworkSession> sessionPtr) override
     {
         SHARING_LOGD("===[TcpTestAgent] OnServerAccept");
         auto session = sessionPtr.lock();
         if (!session) {
-            return;
+            return false;
         }
         session->RegisterCallback(shared_from_this());
         session->Start();
@@ -90,6 +90,7 @@ public:
         string msg = "tcp server accept send message=" + std::to_string(index++);
         buf->PushData(msg.c_str(), msg.size());
         sessionPtrVec_.push_back(session);
+        return true;
     }
 
     void OnServerReadData(int32_t fd, DataBuffer::Ptr buf, INetworkSession::Ptr session) override

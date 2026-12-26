@@ -99,7 +99,7 @@ public:
         }
     }
 
-    void OnAccept(std::weak_ptr<INetworkSession> session) override
+    bool OnAccept(std::weak_ptr<INetworkSession> session) override
     {
         SHARING_LOGD("trace.");
         auto sessionStr = session.lock();
@@ -114,6 +114,7 @@ public:
             int sendSize = buf->Size();
             sessionStr->Send(std::move(buf), sendSize);
         }
+        return sessionStr != nullptr;
     }
 
     void Start()

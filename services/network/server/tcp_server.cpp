@@ -143,21 +143,25 @@ void TcpServer::OnServerReadable(int32_t fd)
 
             SocketInfo::Ptr socketInfo =
                 std::make_shared<SocketInfo>(strLocalAddr, strRemoteAddr, fd, clientFd, localPort, remotePort);
-            if (socketInfo) {
-                socketInfo->SetSocketType(SOCKET_TYPE_TCP);
-                BaseNetworkSession::Ptr session = std::make_shared<TcpSession>(std::move(socketInfo));
-                if (session) {
-                    MEDIA_LOGE("[TcpServer] OnReadable new session start.");
-                    sessions_.insert(make_pair(clientFd, std::move(session)));
-                    auto callback = callback_.lock();
-                    if (callback) {
-                        callback->OnAccept(sessions_[clientFd]);
-                    }
-                } else {
-                    MEDIA_LOGE("onReadable create session failed!");
-                }
-            } else {
+            if (socketInfo == nullptr) {
                 MEDIA_LOGE("onReadable create SocketInfo failed!");
+                return;
+            }
+            socketInfo->SetSocketType(SOCKET_TYPE_TCP);
+            BaseNetworkSession::Ptr session = std::make_shared<TcpSession>(std::move(socketInfo));
+            if (session == nullptr) {
+                MEDIA_LOGE("onReadable create session failed!");
+                return;
+            }
+            MEDIA_LOGI("[TcpServer] OnReadable new session, fd: %{public}d.", clientFd);
+            sessions_.insert(make_pair(clientFd, session));
+            auto callback = callback_.lock();
+            bool adopted = (callback != nullptr) && callback->OnAccept(sessions_[clientFd]);
+            if (!adopted) {
+                SHARING_LOGW("session not adopted, rollback fd: %{public}d.", clientFd);
+                session->Shutdown();
+                sessions_.erase(clientFd);
+                session.reset();
             }
         }
     } else {

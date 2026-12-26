@@ -31,7 +31,7 @@ public:
     virtual void OnServerClose(int32_t fd) = 0;
     virtual void OnServerWriteable(int32_t fd) = 0;
     virtual void OnServerException(int32_t fd) = 0;
-    virtual void OnAccept(std::weak_ptr<INetworkSession> session) = 0;
+    virtual bool OnAccept(std::weak_ptr<INetworkSession> session) = 0;
     virtual void OnServerReadData(int32_t fd, DataBuffer::Ptr buf, INetworkSession::Ptr session = nullptr) = 0;
 };
 } // namespace Sharing

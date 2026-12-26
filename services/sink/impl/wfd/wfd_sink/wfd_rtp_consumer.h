@@ -46,7 +46,10 @@ public:
     void OnServerClose(int32_t fd) override {}
     void OnServerWriteable(int32_t fd) override {}
     void OnServerException(int32_t fd) override {}
-    void OnAccept(std::weak_ptr<INetworkSession> session) override {}
+    bool OnAccept(std::weak_ptr<INetworkSession> session) override 
+    {
+        return true; // RTP data-plane sessions are always accepted
+    }
     void OnServerReadData(int32_t fd, DataBuffer::Ptr buf, INetworkSession::Ptr session = nullptr) override;
 
     int32_t Release() override;

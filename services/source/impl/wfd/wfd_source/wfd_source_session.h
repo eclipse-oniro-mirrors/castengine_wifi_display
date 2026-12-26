@@ -132,7 +132,7 @@ private:
     void OnServerClose(int32_t fd) override {}
     void OnServerWriteable(int32_t fd) override {}
     void OnServerException(int32_t fd) override {}
-    void OnAccept(std::weak_ptr<INetworkSession> session) override;
+    bool OnAccept(std::weak_ptr<INetworkSession> session) override;
     void OnServerReadData(int32_t fd, DataBuffer::Ptr buf, INetworkSession::Ptr session = nullptr) override;
 
     bool HandleRequest(const RtspRequest &request, INetworkSession::Ptr &session);

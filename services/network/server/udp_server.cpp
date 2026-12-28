@@ -227,13 +227,11 @@ std::shared_ptr<BaseNetworkSession> UdpServer::FindOrCreateSession(const struct 
             }
             addrToFdMap_.insert(make_pair(peerAddr, peerFd));
             sessionMap_.insert(make_pair(peerFd, session));
-            sessionLruList_.push_back(peerFd);
             auto callback = callback_.lock();
             if (callback && callback->OnAccept(sessionMap_[peerFd])) {
                 return sessionMap_[peerFd];
             }
             SHARING_LOGW("udp session not adopted, rollback fd: %{public}d.", peerFd);
-            sessionLruList_.remove(peerFd);
             sessionMap_.erase(peerFd);
             addrToFdMap_.erase(peerAddr);
             session->Shutdown();

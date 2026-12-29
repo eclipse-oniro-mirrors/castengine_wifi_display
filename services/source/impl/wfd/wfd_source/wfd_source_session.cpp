@@ -339,12 +339,12 @@ void WfdSourceSession::HandleProsumerInitState(SharingEvent &event)
     NotifyAgentSessionStatus(statusMsg);
 }
 
-void WfdSourceSession::OnAccept(std::weak_ptr<INetworkSession> session)
+bool WfdSourceSession::OnAccept(std::weak_ptr<INetworkSession> session)
 {
     SHARING_LOGI("%{public}s.", __FUNCTION__);
     if (wfdState_ != WfdSessionState::M0) {
         SHARING_LOGE("OnAccept, error state: %{public}s", std::string(magic_enum::enum_name(wfdState_)).c_str());
-        return;
+        return false;
     }
     auto sessionPtr = session.lock();
     if (sessionPtr) {
@@ -358,13 +358,15 @@ void WfdSourceSession::OnAccept(std::weak_ptr<INetworkSession> session)
         bool ret = sessionPtr->Start();
         if (!ret) {
             SHARING_LOGE("start session fail");
-            sessionPtr->Shutdown();
-            return;
+            sessionPtr.reset();
+            return false;
         }
         if (!SendM1Request(sessionPtr)) {
             SHARING_LOGE("WFD source SendM1Request error.");
         }
+        return true;
     }
+    return false;
 }
 
 void WfdSourceSession::OnServerReadData(int32_t fd, DataBuffer::Ptr buf, INetworkSession::Ptr session)

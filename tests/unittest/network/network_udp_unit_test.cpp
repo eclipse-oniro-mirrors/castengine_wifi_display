@@ -79,6 +79,7 @@ public:
     void OnAccept(std::weak_ptr<INetworkSession> session) override
     {
         SHARING_LOGD("===[UdpTestAgent] OnServerAccept");
+        return true;
     }
 
     void OnServerReadData(int32_t fd, DataBuffer::Ptr buf, INetworkSession::Ptr session) override
